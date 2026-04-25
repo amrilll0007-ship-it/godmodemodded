@@ -1,0 +1,161 @@
+(GUI + Menu + Drag)
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local replicatedStorage = game:GetService("ReplicatedStorage")
+
+-- RemoteEvent
+local remote = replicatedStorage:FindFirstChild("AdminMenuEvent")
+if not remote then
+	remote = Instance.new("RemoteEvent")
+	remote.Name = "AdminMenuEvent"
+	remote.Parent = replicatedStorage
+end
+
+-- GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 140, 0, 180)
+frame.Position = UDim2.new(0, 20, 0, 100)
+frame.BackgroundColor3 = Color3.fromRGB(120,120,120)
+frame.Active = true
+frame.Parent = screenGui
+
+-- Function buat tombol
+local function createButton(text, posY)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 30)
+	btn.Position = UDim2.new(0, 0, 0, posY)
+	btn.BackgroundColor3 = Color3.fromRGB(90,90,90)
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.Text = text
+	btn.Parent = frame
+	return btn
+end
+
+-- Tombol
+local godBtn = createButton("Godmode: OFF", 0)
+local speedBtn = createButton("Speed: OFF", 35)
+local jumpBtn = createButton("Jump: OFF", 70)
+local flyBtn = createButton("Fly: OFF", 105)
+
+-- State
+local states = {
+	god = false,
+	speed = false,
+	jump = false,
+	fly = false
+}
+
+-- Toggle function
+local function toggle(name, button)
+	states[name] = not states[name]
+	button.Text = name:upper() .. ": " .. (states[name] and "ON" or "OFF")
+	remote:FireServer(name, states[name])
+end
+
+godBtn.MouseButton1Click:Connect(function()
+	toggle("god", godBtn)
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+	toggle("speed", speedBtn)
+end)
+
+jumpBtn.MouseButton1Click:Connect(function()
+	toggle("jump", jumpBtn)
+end)
+
+flyBtn.MouseButton1Click:Connect(function()
+	toggle("fly", flyBtn)
+end)
+
+-- DRAG
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 
+	or input.UserInputType == Enum.UserInputType.Touch then
+		
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement 
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)  
+
+(Godmode + Speed + Jump + Fly)
+local remote = game.ReplicatedStorage:WaitForChild("AdminMenuEvent")
+
+remote.OnServerEvent:Connect(function(player, action, state)
+	local char = player.Character
+	if not char then return end
+	
+	local humanoid = char:FindFirstChild("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root then return end
+
+	if action == "god" then
+		if state then
+			humanoid.MaxHealth = math.huge
+			humanoid.Health = math.huge
+			
+			humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+				if humanoid.Health < humanoid.MaxHealth then
+					humanoid.Health = humanoid.MaxHealth
+				end
+			end)
+		else
+			humanoid.MaxHealth = 100
+			humanoid.Health = 100
+		end
+		
+	elseif action == "speed" then
+		humanoid.WalkSpeed = state and 50 or 16
+		
+	elseif action == "jump" then
+		humanoid.JumpPower = state and 100 or 50
+		
+	elseif action == "fly" then
+		if state then
+			local bv = Instance.new("BodyVelocity")
+			bv.Name = "FlyForce"
+			bv.Velocity = Vector3.new(0, 50, 0)
+			bv.MaxForce = Vector3.new(0, math.huge, 0)
+			bv.Parent = root
+		else
+			local existing = root:FindFirstChild("FlyForce")
+			if existing then existing:Destroy() end
+		end
+	end
+end)
+
